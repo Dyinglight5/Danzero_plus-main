@@ -1,0 +1,134 @@
+"""Launcher script reconstructed from provided screenshots.
+功能:
+1. 杀掉占用端口或 GPU 上遗留 python 进程 (可选)
+2. 启动多组游戏服务器 (GdAITest) - 每组使用不同配置文件 config_i.json
+3. 启动 learner 进程 (示例传参) —— 可按需调整 batch_size/datapool_size/offline_training 等参数
+4. 启动 actor 进程 (示例传参) —— 指定 epsilon 列表, 预训练 q_network.pth, player 列表
+5. 为每个 server 启动多个 client（位置 0,1,2,3）
+6. Ctrl+C 时优雅终止所有子进程
+
+注意:
+- 脚本假设当前目录下存在 learner.py / actor.py / client.py 以及 configs/config_{i}.json
+- Windows 下的 lsof / awk / xargs 命令不可用，如在 Windows 使用请自行调整端口清理逻辑。
+- 为安全起见，默认注释 GPU/端口清理命令，可按需打开。
+"""
+import sys
+import os
+import time
+import subprocess
+from pathlib import Path
+from typing import List
+
+current_dir = os.path.dirname(os.path.abspath(__file__))
+
+def run_subprocess(cmd, cwd=None, hide_output=False):
+	if hide_output:
+		return subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, shell=isinstance(cmd, str))
+	return subprocess.Popen(cmd, cwd=cwd, shell=isinstance(cmd, str))
+
+def main():
+	processes: List[subprocess.Popen] = []
+	client_indices = [0, 1, 2, 3]
+	num_server = 50  # 从截图推断
+	start_port = 23456  # 起始端口
+
+	# 这些命令中的 lsof / awk / xargs 只在类 Unix 下可用，Windows 请注释
+	# 清理 GPU 残留 python 进程 (截图里类似: nvidia-smi | grep python | awk '{print $5}' | xargs -r kill -9)
+	gpu_clean_cmd = "nvidia-smi | grep python | awk '{print $5}' | xargs -r kill -9"
+	# 清理端口占用: lsof -t -i :{port} | xargs -r kill -9
+
+	try:
+		if os.name != 'nt':
+			try:
+				p = run_subprocess(gpu_clean_cmd, cwd=current_dir, hide_output=True)
+				processes.append(p)
+			except Exception:
+				pass
+
+		# 批量清理端口
+		if os.name != 'nt':
+			for i in range(num_server):
+				port = start_port + i
+				clean_cmd = f"lsof -t -i :{port} | xargs -r kill -9"
+				p = run_subprocess(clean_cmd, cwd=current_dir, hide_output=True)
+				processes.append(p)
+
+		# 启动游戏服务器 (GdAITest) 假设执行文件在 /home/service/blq/guandan/train
+		# 若路径不同请修改 exec_dir
+		exec_dir = '/home/service/blq/guandan/train'
+		server_binary = './GdAITest'
+		for i in range(num_server):
+			config_path = f'configs/config_{i}.json'
+			cmd = [server_binary, '-c', config_path]
+			# 使用 shell=False (列表) 以避免转义问题
+			p = subprocess.Popen(cmd, cwd=exec_dir)
+			processes.append(p)
+			print(f'[Launcher] start game server {i}')
+			time.sleep(1)
+
+		# 启动 learner
+		# 示例命令: python learner.py --learning_rate 1e-3 --batch_size 4096 --datapool_size 1000000 --log_freq 1 --offline_training True
+		learner_cmd = [
+			'python', 'learner.py',
+			'--learning_rate', '1e-3',
+			'--batch_size', '4096',
+			'--datapool_size', '1000000',
+			'--log_freq', '1',
+			'--offline_training', 'True'
+		]
+		p = subprocess.Popen(learner_cmd, cwd=current_dir)
+		processes.append(p)
+		time.sleep(1)
+
+		# 启动 actor
+		# 示例: python actor.py --eps 0.001,0.0001,10000000 --pretrained_checkpoint ./q_network.pth --player 0,1,2,3
+		actor_cmd = [
+			'python', 'actor.py',
+			'--eps', '0.001,0.0001,10000000',
+			'--pretrained_checkpoint', './q_network.pth',
+			'--player', '0,1,2,3'
+		]
+		p = subprocess.Popen(actor_cmd, cwd=current_dir, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+		processes.append(p)
+		time.sleep(1)
+
+		# 启动 clients: 每个 server 的同一端口 + 用户位置
+		# 假设 client.py 支持 --game_server http://127.0.0.1:PORT/ --client_index X
+		for i in range(num_server):
+			port = start_port + i
+			for user_position in client_indices:
+				client_cmd = [
+					'python', 'client.py',
+					'--game_server', f'http://127.0.0.1:{port}/',
+					'--client_index', str(user_position)
+				]
+				p = subprocess.Popen(client_cmd, cwd=current_dir, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+				processes.append(p)
+				print(f'[Launcher] start client {port} position:{user_position}')
+
+		print('\n所有进程已启动，按 Ctrl+C 终止。')
+		while True:
+			time.sleep(1)
+	except KeyboardInterrupt:
+		print('\n收到终止信号，正在关闭所有子进程...')
+	finally:
+		for p in processes:
+			try:
+				p.terminate()
+			except Exception:
+				pass
+		for p in processes:
+			try:
+				p.wait(timeout=5)
+			except Exception:
+				try:
+					p.kill()
+				except Exception:
+					pass
+		print('所有子进程已关闭。')
+		sys.exit(0)
+
+
+if __name__ == '__main__':
+	main()
+
