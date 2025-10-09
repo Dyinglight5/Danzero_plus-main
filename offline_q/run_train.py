@@ -22,9 +22,15 @@ from typing import List
 current_dir = os.path.dirname(os.path.abspath(__file__))
 
 def run_subprocess(cmd, cwd=None, hide_output=False):
+	# 统一返回 Popen 对象，hide_output 控制输出去向
 	if hide_output:
-		# return subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, shell=isinstance(cmd, str))
-	  return subprocess.Popen(cmd, cwd=cwd, shell=isinstance(cmd, str))
+		return subprocess.Popen(
+			cmd, cwd=cwd,
+			stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+			shell=isinstance(cmd, str)
+		)
+	else:
+		return subprocess.Popen(cmd, cwd=cwd, shell=isinstance(cmd, str))
 
 def main():
 	processes: List[subprocess.Popen] = []
@@ -64,7 +70,8 @@ def main():
 			p = subprocess.Popen(cmd, cwd=exec_dir)
 			processes.append(p)
 			print(f'[Launcher] start game server {i}')
-			time.sleep(1)
+			# 给服务端充足时间建立 WebSocket 监听
+			time.sleep(2)
 
 		# 启动 learner
 		# 示例命令: python learner.py --learning_rate 1e-3 --batch_size 4096 --datapool_size 1000000 --log_freq 1 --offline_training True
@@ -96,7 +103,7 @@ def main():
 		]
 		p = subprocess.Popen(actor_cmd, cwd=current_dir, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 		processes.append(p)
-		time.sleep(1)
+		time.sleep(1.5)
 
 		# 启动 clients: 每个 server 的同一端口 + 用户位置
 		# 使用新的比赛协议客户端：wintest/competition_client/torch_client.py
@@ -114,7 +121,9 @@ def main():
 					'--actor_host', 'localhost',
 					'--action_port', str(6000 + user_position),
 				]
-				p = subprocess.Popen(client_cmd, cwd=current_dir, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+				# 输出重定向到独立日志，方便定位连接问题
+				log_file = open(os.path.join(current_dir, f'client_{port}_{user_position}.log'), 'w')
+				p = subprocess.Popen(client_cmd, cwd=current_dir, stdout=log_file, stderr=subprocess.STDOUT)
 				processes.append(p)
 				print(f'[Launcher] start client {port} position:{user_position} key:{key} -> {comp_client_script}')
 

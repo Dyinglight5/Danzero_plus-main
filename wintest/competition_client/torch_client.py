@@ -50,15 +50,17 @@ class CompetitionClient(WebSocketClient):
     def __init__(self, url: str, args: ArgumentParser):
         super().__init__(url)
         self.args = args
-        self.key = args.key
+        # 注意：ws4py 内部也使用 self.key（bytes）生成 Sec-WebSocket-Key
+        # 这里使用 user_key 存储比赛的用户 key，避免覆盖 ws4py 的内部属性
+        self.user_key = args.key
         self.mypos = args.client_index
-        self.history_action: Dict[int, List[List[int]]] = {0: [], 1: [], 2: [], 3: []}
-        self.action_seq: List[List[int]] = []
-        self.action_order: List[int] = []
+        self.history_action = {0: [], 1: [], 2: [], 3: []}
+        self.action_seq = []
+        self.action_order = []
         self.remaining = {0: 27, 1: 27, 2: 27, 3: 27}
         self.other_left_hands = [2 for _ in range(54)]
         self.flag = 0
-        self.over: List[int] = []
+        self.over = []
         self.tongji = {3: 0, 2: 0, 1: 0, -1: 0, -2: 0, -3: 0, 'all': 0}
         self.max_acion = 5000
         self.rank = 1
@@ -70,12 +72,12 @@ class CompetitionClient(WebSocketClient):
         self.round_initialized = False
         self.rank_logged = False
         self.handcards_subtracted = False
-        self.current_hand: List[str] = []
-        self.tribute_result: List[Any] = []
+        self.current_hand = []
+        self.tribute_result = []
         self.latest_self_rank = 2
         self.latest_oppo_rank = 2
         self.latest_cur_rank = 2
-        self.current_action_indices: List[int] = []
+        self.current_action_indices = []
 
         # 初始化zmq
         self.context = zmq.Context()
@@ -86,7 +88,10 @@ class CompetitionClient(WebSocketClient):
 
     # ---------------------- WebSocket 回调 ----------------------
     def opened(self):
-        pass
+        try:
+            print(f"[client] connected key={self.user_key} pos={self.mypos}")
+        except Exception:
+            pass
 
     def closed(self, code, reason=None):
         print(f"Closed down {code} {reason}")
