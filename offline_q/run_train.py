@@ -23,8 +23,8 @@ current_dir = os.path.dirname(os.path.abspath(__file__))
 
 def run_subprocess(cmd, cwd=None, hide_output=False):
 	if hide_output:
-		return subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, shell=isinstance(cmd, str))
-	return subprocess.Popen(cmd, cwd=cwd, shell=isinstance(cmd, str))
+		# return subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, shell=isinstance(cmd, str))
+	  return subprocess.Popen(cmd, cwd=cwd, shell=isinstance(cmd, str))
 
 def main():
 	processes: List[subprocess.Popen] = []
@@ -56,11 +56,10 @@ def main():
 
 		# 启动游戏服务器 (GdAITest) 假设执行文件在仓库 linux/ 目录
 		# 若路径不同请修改 exec_dir
-		exec_dir = 'linux'
+		exec_dir = '../linux'
 		server_binary = './GdAITest'
 		for i in range(num_server):
-			config_path = f'configs/config_{i}.json'
-			cmd = [server_binary, '-c', config_path]
+			cmd = [server_binary]
 			# 使用 shell=False (列表) 以避免转义问题
 			p = subprocess.Popen(cmd, cwd=exec_dir)
 			processes.append(p)
@@ -69,49 +68,55 @@ def main():
 
 		# 启动 learner
 		# 示例命令: python learner.py --learning_rate 1e-3 --batch_size 4096 --datapool_size 1000000 --log_freq 1 --offline_training True
-		learner_cmd = [
-      'python', '../learner_torch/learner.py'
-    ]
 		# learner_cmd = [
-		# 	'python', 'learner.py',
-		# 	'--learning_rate', '1e-3',
-		# 	'--batch_size', '4096',
-		# 	'--datapool_size', '1000000',
-		# 	'--log_freq', '1',
-		# 	'--offline_training', 'True'
-		# ]
+    #   'python', '../learner_torch/learner.py'
+    # ]
+		learner_cmd = [
+			'python', '../learner_torch/learner.py',
+			'--learning_rate', '1e-3',
+			'--batch_size', '4096',
+			'--datapool_size', '1000000',
+			'--log_freq', '1',
+			'--offline_training', 'True'
+		]
 		p = subprocess.Popen(learner_cmd, cwd=current_dir)
 		processes.append(p)
 		time.sleep(1)
 
 		# 启动 actor
 		# 示例: python actor.py --eps 0.001,0.0001,10000000 --pretrained_checkpoint ./q_network.pth --player 0,1,2,3
+		# actor_cmd = [
+		# 	'python', '../actor_torch/actor.py',
+		# ]
 		actor_cmd = [
 			'python', '../actor_torch/actor.py',
+			'--eps', '0.001,0.0001,10000000',
+			'--pretrained_checkpoint', './q_network.pth',
+			'--player', '0,1,2,3'
 		]
-		# actor_cmd = [
-		# 	'python', 'actor.py',
-		# 	'--eps', '0.001,0.0001,10000000',
-		# 	'--pretrained_checkpoint', './q_network.pth',
-		# 	'--player', '0,1,2,3'
-		# ]
 		p = subprocess.Popen(actor_cmd, cwd=current_dir, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 		processes.append(p)
 		time.sleep(1)
 
 		# 启动 clients: 每个 server 的同一端口 + 用户位置
-		# 假设 client.py 支持 --game_server http://localhost:PORT/ --client_index X
+		# 使用新的比赛协议客户端：wintest/competition_client/torch_client.py
+		key_map = {0: 'a1', 1: 'b1', 2: 'a2', 3: 'b2'}
+		comp_client_script = '../wintest/competition_client/torch_client.py'
 		for i in range(num_server):
 			port = start_port + i
 			for user_position in client_indices:
+				key = key_map.get(user_position, f'k{user_position}')
 				client_cmd = [
-					'python', 'client.py',
-					# '--game_server', f'http://localhost:{port}/',
-					'--client_index', str(user_position)
+					'python', comp_client_script,
+					'--game_server', f'ws://localhost:{port}/',
+					'--key', key,
+					'--client_index', str(user_position),
+					'--actor_host', 'localhost',
+					'--action_port', str(6000 + user_position),
 				]
 				p = subprocess.Popen(client_cmd, cwd=current_dir, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 				processes.append(p)
-				print(f'[Launcher] start client {port} position:{user_position}')
+				print(f'[Launcher] start client {port} position:{user_position} key:{key} -> {comp_client_script}')
 
 		print('\n所有进程已启动，按 Ctrl+C 终止。')
 		while True:

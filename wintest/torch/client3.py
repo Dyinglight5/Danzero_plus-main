@@ -765,7 +765,7 @@ class ExampleClient(WebSocketClient):
 
 if __name__ == '__main__':
     args, _ = parser.parse_known_args()
-    args.client_index = 1
+    args.client_index = 3
     try:
         ws = ExampleClient('ws://localhost:23456/b2', args)
         ws.connect()

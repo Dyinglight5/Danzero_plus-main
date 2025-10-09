@@ -133,8 +133,7 @@ def main():
                         _p.terminate()
 
     players = []
-    for i in [1, 3]:
-        # print(f'start{i}')
+    for i in [0, 1, 2, 3]:
         p = Process(target=exit_wrapper, args=(i, args))
         p.start()
         time.sleep(0.5)

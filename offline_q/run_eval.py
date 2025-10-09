@@ -52,7 +52,7 @@ def main():
 
 		# Step 3: 启动评估服务器
 		# 假设执行目录 (示例) /home/service/blq/guandan/eval, 二进制 ./GdAITest
-		server_exec_dir = '/home/service/blq/guandan/eval'
+		server_exec_dir = '../linux'
 		server_cmd = ['./GdAITest']
 		p = subprocess.Popen(server_cmd, cwd=server_exec_dir)
 		processes.append(p)
