@@ -4,7 +4,7 @@
 2. 关闭可能占用的端口 9080, 9088 (actor / game server)
 3. 启动评估用游戏服务器 GdAITest （路径示例 /home/service/blq/guandan/eval）
 4. 启动 actor.py (带 --actor_port 9080, --pretrained_checkpoint 指向模型, --players 0,2)
-5. 启动 client.py 若干实例 (连接 game_server 127.0.0.1:9088, 传递 --actor_port 9080, --client_index 各位置)
+5. 启动 client.py 若干实例 (连接 game_server localhost:9088, 传递 --actor_port 9080, --client_index 各位置)
 6. Ctrl+C 优雅退出。
 
 注意: 具体参数名需与 actor.py / client.py 实际实现保持一致；如果现有脚本参数不同请相应修改。
@@ -74,7 +74,7 @@ def main():
 		for user_position in client_indices:
 			client_cmd = [
 				'python', 'client.py',
-				'--game_server', f'http://127.0.0.1:{game_port}',
+				'--game_server', f'http://localhost:{game_port}',
 				'--actor_port', str(actor_port),
 				'--client_index', str(user_position)
 			]

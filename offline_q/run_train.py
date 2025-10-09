@@ -100,13 +100,13 @@ def main():
 		time.sleep(1)
 
 		# 启动 clients: 每个 server 的同一端口 + 用户位置
-		# 假设 client.py 支持 --game_server http://127.0.0.1:PORT/ --client_index X
+		# 假设 client.py 支持 --game_server http://localhost:PORT/ --client_index X
 		for i in range(num_server):
 			port = start_port + i
 			for user_position in client_indices:
 				client_cmd = [
 					'python', 'client.py',
-					# '--game_server', f'http://127.0.0.1:{port}/',
+					# '--game_server', f'http://localhost:{port}/',
 					'--client_index', str(user_position)
 				]
 				p = subprocess.Popen(client_cmd, cwd=current_dir, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

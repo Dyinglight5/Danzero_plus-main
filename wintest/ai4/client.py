@@ -34,7 +34,7 @@ class ExampleClient(WebSocketClient):
 
 if __name__ == '__main__':
     try:
-        ws = ExampleClient('ws://127.0.0.1:23456/game/client')
+        ws = ExampleClient('ws://localhost:23456/game/client')
         ws.connect()
         ws.run_forever()
     except KeyboardInterrupt:

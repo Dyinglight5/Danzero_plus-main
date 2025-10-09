@@ -39,7 +39,7 @@ if __name__ == '__main__':
         # ws = ExampleClient('ws://39.108.189.48:80/game/gd/18762111338284605')
         # # ws = ExampleClient('ws://114.55.107.187:23456/game/18762111338605314')
         # ws = ExampleClient('ws://112.124.24.226:80/game/gd/17550225823901100')
-        ws = ExampleClient('ws://127.0.0.1:23456/game/client2')
+        ws = ExampleClient('ws://localhost:23456/game/client2')
         ws.connect()
         ws.run_forever()
     except KeyboardInterrupt:

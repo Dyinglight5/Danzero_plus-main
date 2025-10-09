@@ -45,7 +45,7 @@ class ExampleClient(WebSocketClient):
 
 if __name__ == '__main__':
     try:
-        ws = ExampleClient('ws://127.0.0.1:23456/game/client3')
+        ws = ExampleClient('ws://localhost:23456/game/client3')
         # ws = ExampleClient('ws://112.124.24.226:80/game/gd/19852273119160234')
         # ws = ExampleClient('ws://112.124.24.226:80/game/gd/19852273119160234')
         ws.connect()

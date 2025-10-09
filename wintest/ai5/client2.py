@@ -37,8 +37,8 @@ class ExampleClient(WebSocketClient):
 
 if __name__ == '__main__':
     try:
-        # ws = ExampleClient('ws://127.0.0.1:80/game/gd/13913359464455242')
-        ws = ExampleClient('ws://127.0.0.1:23456/game/client1')
+        # ws = ExampleClient('ws://localhost:80/game/gd/13913359464455242')
+        ws = ExampleClient('ws://localhost:23456/game/a2')
         ws.connect()
         ws.run_forever()
     except KeyboardInterrupt:

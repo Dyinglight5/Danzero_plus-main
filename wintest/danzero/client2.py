@@ -14,7 +14,7 @@ from ws4py.client.threadedclient import WebSocketClient
 warnings.filterwarnings("ignore")
 os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
 parser = ArgumentParser()
-parser.add_argument('--ip', type=str, default='127.0.0.1',
+parser.add_argument('--ip', type=str, default='localhost',
                     help='IP address of learner server')
 parser.add_argument('--action_port', type=int, default=6000,
                     help='Learner server port to send training data')
@@ -726,7 +726,7 @@ if __name__ == '__main__':
     args, _ = parser.parse_known_args()
     args.client_index = 2
     try:
-        ws = ExampleClient('ws://127.0.0.1:23456/game/client2', args)
+        ws = ExampleClient('ws://localhost:23456/a2', args)
         ws.connect()
         ws.run_forever()
     except KeyboardInterrupt:

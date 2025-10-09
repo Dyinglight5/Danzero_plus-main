@@ -19,7 +19,7 @@ from ws4py.client.threadedclient import WebSocketClient
 warnings.filterwarnings("ignore")
 os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
 parser = ArgumentParser()
-parser.add_argument('--ip', type=str, default='127.0.0.1',
+parser.add_argument('--ip', type=str, default='localhost',
                     help='IP address of learner server')
 parser.add_argument('--action_port', type=int, default=6000,
                     help='Learner server port to send training data')
@@ -666,7 +666,7 @@ class MyClient(WebSocketClient):
 
 def run_one_client(index, args):
     args.client_index = index
-    client = MyClient(f'ws://127.0.0.1:23456/game/client{index}', args)
+    client = MyClient(f'ws://localhost:23456/game/client{index}', args)
     try:
         client.connect()
     except:

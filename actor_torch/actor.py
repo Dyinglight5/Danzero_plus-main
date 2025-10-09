@@ -22,7 +22,7 @@ from utils.utils import *
 
 ActionNumber = 2
 parser = ArgumentParser()
-parser.add_argument('--ip', type=str, default='127.0.0.1',
+parser.add_argument('--ip', type=str, default='localhost',
                     help='IP address of learner server')
 parser.add_argument('--data_port', type=int, default=5000,
                     help='Learner server port to send training data')
