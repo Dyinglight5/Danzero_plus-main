@@ -1,6 +1,48 @@
-from mpi4py import MPI
 import os, subprocess, sys
 import numpy as np
+
+# Try to import mpi4py; if unavailable, fall back to single-process stubs
+try:
+    from mpi4py import MPI as _MPI
+    MPI = _MPI
+    _MPI_AVAILABLE = True
+except Exception:
+    _MPI_AVAILABLE = False
+
+    class _DummyComm:
+        def Get_rank(self):
+            return 0
+
+        def Get_size(self):
+            return 1
+
+        def Bcast(self, x, root=0):
+            # single process: nothing to do
+            return
+
+        def Allreduce(self, send, recv, op=None):
+            # single process: recv := send (numpy arrays or python lists)
+            try:
+                if isinstance(send, np.ndarray) and isinstance(recv, np.ndarray):
+                    np.copyto(recv, send)
+                elif isinstance(send, (list, tuple)) and isinstance(recv, (list, tuple)):
+                    for i in range(min(len(send), len(recv))):
+                        recv[i] = send[i]
+                else:
+                    # best-effort scalar
+                    if hasattr(recv, '__setitem__'):
+                        recv[0] = send
+            except Exception:
+                pass
+
+    class _DummyMPI:
+        COMM_WORLD = _DummyComm()
+        # Ops placeholders
+        SUM = object()
+        MIN = object()
+        MAX = object()
+
+    MPI = _DummyMPI()
 
 
 def mpi_fork(n, bind_to_core=False):
@@ -19,7 +61,11 @@ def mpi_fork(n, bind_to_core=False):
 
         bind_to_core (bool): Bind each MPI process to a core.
     """
-    if n<=1: 
+    if n<=1:
+        return
+    # If mpi4py (and system MPI) is not available, degrade to single process
+    if not _MPI_AVAILABLE:
+        print('[mpi_tools] mpi4py not available; running single-process (no fork).', flush=True)
         return
     if os.getenv("IN_MPI") is None:
         env = os.environ.copy()

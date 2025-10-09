@@ -21,7 +21,10 @@ def mpi_avg_grads(module):
     if num_procs()==1:
         return
     for p in module.parameters():
-        p_grad_numpy = p.grad.numpy()   # numpy view of tensor data
+        # ensure tensor is on CPU and contiguous before numpy view
+        if p.grad is None:
+            continue
+        p_grad_numpy = p.grad.detach().cpu().numpy()
         avg_p_grad = mpi_avg(p.grad)
         p_grad_numpy[:] = avg_p_grad[:]
 
@@ -30,5 +33,5 @@ def sync_params(module):
     if num_procs()==1:
         return
     for p in module.parameters():
-        p_numpy = p.data.numpy()
+        p_numpy = p.data.detach().cpu().numpy()
         broadcast(p_numpy)
