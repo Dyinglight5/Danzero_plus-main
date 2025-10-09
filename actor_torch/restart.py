@@ -12,15 +12,15 @@ def find_procs_by_name(name):
             ls.append(p)
     return ls
 
-res = find_procs_by_name('/root/miniconda3/envs/guandan/bin/python')
+res = find_procs_by_name('python')
 print(res)
 print(len(res)) 
 
 while True:
     time.sleep(120)
-    res = find_procs_by_name('/root/miniconda3/envs/guandan/bin/python')
-    # res = find_procs_by_name('python')
+    res = find_procs_by_name('python')
     if len(res) < 10:
         print('restart actor')
-        os.system("bash /home/zhaoyp/guandan_tog/actor_torch/restart.sh")
+        cur_dir = os.path.dirname(os.path.abspath(__file__))
+        os.system(f"bash {os.path.join(cur_dir, 'restart.sh')}")
         time.sleep(300)

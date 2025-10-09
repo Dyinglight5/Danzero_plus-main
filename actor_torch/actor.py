@@ -22,13 +22,13 @@ from utils.utils import *
 
 ActionNumber = 2
 parser = ArgumentParser()
-parser.add_argument('--ip', type=str, default='172.15.15.2',
+parser.add_argument('--ip', type=str, default='127.0.0.1',
                     help='IP address of learner server')
 parser.add_argument('--data_port', type=int, default=5000,
                     help='Learner server port to send training data')
 parser.add_argument('--param_port', type=int, default=5001,
                     help='Learner server port to subscribe model parameters')
-parser.add_argument('--exp_path', type=str, default='/home/root/log',
+parser.add_argument('--exp_path', type=str, default=str((Path(__file__).resolve().parent / 'log')),
                     help='Directory to save logging data, model parameters and config file')
 parser.add_argument('--num_saved_ckpt', type=int, default=4,
                     help='Number of recent checkpoint files to be saved')
@@ -58,7 +58,7 @@ class Player():
         self.new_weights = None
         self.model = MLPActorCritic((ActionNumber, 516 + ActionNumber * 54), ActionNumber)
         self.model_q = MLPQNetwork(567)
-        with open('/home/zhaoyp/guandan_tog/actor_torch/q_network.ckpt', 'rb') as f:  # load DMC model
+        with open('q_network.ckpt', 'rb') as f:  # load DMC model
             tf_weights = pickle.load(f)
         self.model_q.load_tf_weights(tf_weights)
 
@@ -77,8 +77,8 @@ class Player():
         self.args.log_path.mkdir()
         logger.configure(str(self.args.log_path))
 
-        # 模型文件路径
-        self.args.ckpt_path = Path('/home/zhaoyp/guandan_tog/learner_torch/ckpt_bak')
+        # 模型文件路径（与 learner_torch/ckpt_bak 对齐）
+        self.args.ckpt_path = Path(__file__).resolve().parent.parent / 'learner_torch' / 'ckpt_bak'
         # 开模型订阅
         # subscriber = Process(target=run_weights_subscriber, args=(self.args, None))
         # subscriber.start()
@@ -223,7 +223,7 @@ def run_one_player(index, args):
         socket = context.socket(zmq.REP)
         socket.bind(f'tcp://*:{6000+index}')
     except:
-        os.system("bash /home/zhaoyp/guandan_tog/actor_torch/rekill.sh")
+        os.system("bash rekill.sh")
         exit()
 
 
@@ -244,7 +244,7 @@ def run_one_player(index, args):
             rss = float(psutil.Process(os.getpid()).memory_info().rss / 1024 / 1024 / 1024)                    
             # print(rss, 'GB')
             if rss > 0.7:
-                os.system("bash /home/zhaoyp/guandan_tog/actor_torch/rekill.sh")
+                os.system("bash rekill.sh")
                 exit()
             player.update_weight()
         else:

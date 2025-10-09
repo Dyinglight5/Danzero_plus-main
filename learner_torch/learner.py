@@ -66,7 +66,10 @@ def main():
     #model.set_weights(new_weights)
     agent = PPOAgent(model)
     model_update_times = 0
-    with open(f'/home/zhaoyp/guandan_tog/learner_torch/ckpt_bak/{model_update_times}.pth', 'wb') as f:
+    # 将初始权重保存到仓库相对路径 learner_torch/ckpt_bak
+    ckpt_bak_dir = os.path.join(os.path.dirname(__file__), 'ckpt_bak')
+    os.makedirs(ckpt_bak_dir, exist_ok=True)
+    with open(os.path.join(ckpt_bak_dir, f'{model_update_times}.pth'), 'wb') as f:
         pickle.dump(agent.get_weights(), f)
 
     # Configure experiment directory
@@ -124,11 +127,14 @@ def main():
                 stat = agent.update(data)
                 model_update_times += 1
                 weights = agent.get_weights()
-                with open(f'/home/zhaoyp/guandan_tog/learner_torch/ckpt_bak/{model_update_times}.pth', 'wb') as f:
+                with open(os.path.join(ckpt_bak_dir, f'{model_update_times}.pth'), 'wb') as f:
                     pickle.dump(weights, f)
-                
+
                 if model_update_times > 4:
-                    os.remove(f'/home/zhaoyp/guandan_tog/learner_torch/ckpt_bak/{model_update_times - 5}.pth')
+                    try:
+                        os.remove(os.path.join(ckpt_bak_dir, f'{model_update_times - 5}.pth'))
+                    except FileNotFoundError:
+                        pass
                 # print(stat)
                 # if log_times%1000 == 0:
                 if log_times%100 == 0:

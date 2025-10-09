@@ -29,7 +29,8 @@ def run_subprocess(cmd, cwd=None, hide_output=False):
 def main():
 	processes: List[subprocess.Popen] = []
 	client_indices = [0, 1, 2, 3]
-	num_server = 50  # 从截图推断
+	# num_server = 50  # 从截图推断
+	num_server = 1
 	start_port = 23456  # 起始端口
 
 	# 这些命令中的 lsof / awk / xargs 只在类 Unix 下可用，Windows 请注释
@@ -53,9 +54,9 @@ def main():
 				p = run_subprocess(clean_cmd, cwd=current_dir, hide_output=True)
 				processes.append(p)
 
-		# 启动游戏服务器 (GdAITest) 假设执行文件在 /home/service/blq/guandan/train
+		# 启动游戏服务器 (GdAITest) 假设执行文件在仓库 linux/ 目录
 		# 若路径不同请修改 exec_dir
-		exec_dir = '/home/service/blq/guandan/train'
+		exec_dir = 'linux'
 		server_binary = './GdAITest'
 		for i in range(num_server):
 			config_path = f'configs/config_{i}.json'
@@ -69,13 +70,16 @@ def main():
 		# 启动 learner
 		# 示例命令: python learner.py --learning_rate 1e-3 --batch_size 4096 --datapool_size 1000000 --log_freq 1 --offline_training True
 		learner_cmd = [
-			'python', 'learner.py',
-			'--learning_rate', '1e-3',
-			'--batch_size', '4096',
-			'--datapool_size', '1000000',
-			'--log_freq', '1',
-			'--offline_training', 'True'
-		]
+      'python', '../learner_torch/learner.py'
+    ]
+		# learner_cmd = [
+		# 	'python', 'learner.py',
+		# 	'--learning_rate', '1e-3',
+		# 	'--batch_size', '4096',
+		# 	'--datapool_size', '1000000',
+		# 	'--log_freq', '1',
+		# 	'--offline_training', 'True'
+		# ]
 		p = subprocess.Popen(learner_cmd, cwd=current_dir)
 		processes.append(p)
 		time.sleep(1)
@@ -83,11 +87,14 @@ def main():
 		# 启动 actor
 		# 示例: python actor.py --eps 0.001,0.0001,10000000 --pretrained_checkpoint ./q_network.pth --player 0,1,2,3
 		actor_cmd = [
-			'python', 'actor.py',
-			'--eps', '0.001,0.0001,10000000',
-			'--pretrained_checkpoint', './q_network.pth',
-			'--player', '0,1,2,3'
+			'python', '../actor_torch/actor.py',
 		]
+		# actor_cmd = [
+		# 	'python', 'actor.py',
+		# 	'--eps', '0.001,0.0001,10000000',
+		# 	'--pretrained_checkpoint', './q_network.pth',
+		# 	'--player', '0,1,2,3'
+		# ]
 		p = subprocess.Popen(actor_cmd, cwd=current_dir, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 		processes.append(p)
 		time.sleep(1)
@@ -99,7 +106,7 @@ def main():
 			for user_position in client_indices:
 				client_cmd = [
 					'python', 'client.py',
-					'--game_server', f'http://127.0.0.1:{port}/',
+					# '--game_server', f'http://127.0.0.1:{port}/',
 					'--client_index', str(user_position)
 				]
 				p = subprocess.Popen(client_cmd, cwd=current_dir, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
