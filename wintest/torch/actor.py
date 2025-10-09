@@ -10,17 +10,18 @@ import torch
 import io
 from model import MLPActorCritic, MLPQNetwork
 from pyarrow import deserialize, serialize
+from pathlib import Path
 
 ActionNumber = 2
 
 parser = ArgumentParser()
-parser.add_argument('--ip', type=str, default='172.15.15.2',
+parser.add_argument('--ip', type=str, default='127.0.0.1',
                     help='IP address of learner server')
 parser.add_argument('--data_port', type=int, default=5000,
                     help='Learner server port to send training data')
 parser.add_argument('--param_port', type=int, default=5001,
                     help='Learner server port to subscribe model parameters')
-parser.add_argument('--exp_path', type=str, default='/home/root/log',
+parser.add_argument('--exp_path', type=str, default=str((Path(__file__).resolve().parent / 'log')),
                     help='Directory to save logging data, model parameters and config file')
 parser.add_argument('--num_saved_ckpt', type=int, default=4,
                     help='Number of recent checkpoint files to be saved')
@@ -44,10 +45,32 @@ class Player():
         # 模型初始化
         self.model_id = args.iter * 2000 + 500
         self.model = MLPActorCritic((ActionNumber, 516+ActionNumber * 54), ActionNumber)
-        with open('./models/ppo{}.pth'.format(self.model_id), 'rb') as f:
-            new_weights = CPU_Unpickler(f).load()
-        print('load model:', self.model_id)
-        self.model.set_weights(new_weights)
+        # 优先从本目录 ./models/ppo{ID}.pth 读取；若不存在，回退到仓库的 learner_torch/ckpt_bak 读取最新权重
+        target_path = Path(__file__).resolve().parent / 'models' / f'ppo{self.model_id}.pth'
+        loaded = False
+        if target_path.exists():
+            try:
+                with open(target_path, 'rb') as f:
+                    new_weights = CPU_Unpickler(f).load()
+                print('load model:', target_path)
+                self.model.set_weights(new_weights)
+                loaded = True
+            except Exception as e:
+                print('failed to load model from', target_path, 'error:', e)
+        if not loaded:
+            ckpt_dir = Path(__file__).resolve().parents[1] / 'learner_torch' / 'ckpt_bak'
+            try:
+                files = sorted([p for p in ckpt_dir.glob('*.pth')], key=lambda p: int(p.stem))
+                if files:
+                    with open(files[-1], 'rb') as f:
+                        new_weights = CPU_Unpickler(f).load()
+                    print('fallback load model from:', files[-1])
+                    self.model.set_weights(new_weights)
+                    loaded = True
+                else:
+                    print('no pretrained weights found in', ckpt_dir, '; using random init')
+            except Exception as e:
+                print('failed to fallback load from', ckpt_dir, 'error:', e, '\nUsing random init')
         self.model_q = MLPQNetwork(567)
         with open('./q_network.ckpt', 'rb') as f:
             tf_weights = pickle.load(f)

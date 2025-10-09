@@ -191,7 +191,13 @@ def make_output_format(format, ev_dir, log_suffix=''):
     elif format == 'csv':
         return CSVOutputFormat(osp.join(ev_dir, 'progress%s.csv' % log_suffix))
     elif format == 'tensorboard':
-        return TensorBoardOutputFormat(osp.join(ev_dir, 'tb%s' % log_suffix))
+        # Gracefully degrade if TensorFlow is not available
+        try:
+            return TensorBoardOutputFormat(osp.join(ev_dir, 'tb%s' % log_suffix))
+        except Exception as e:
+            print('[logger] TensorBoard disabled (tensorflow not available):', e, '\n'
+                  '         Falling back to CSV logs.', flush=True)
+            return CSVOutputFormat(osp.join(ev_dir, 'progress%s.csv' % log_suffix))
     else:
         raise ValueError('Unknown format specified: %s' % (format,))
 
