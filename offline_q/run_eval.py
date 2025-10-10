@@ -14,8 +14,10 @@ import os
 import time
 import subprocess
 from typing import List
+import socket
 
 current_dir = os.path.dirname(os.path.abspath(__file__))
+ACTOR_PYTHON = '/root/miniconda/envs/actor/bin/python'
 
 def launch(cmd, cwd=None, quiet=False):
 	return subprocess.Popen(
@@ -28,9 +30,10 @@ def launch(cmd, cwd=None, quiet=False):
 
 def main():
 	processes: List[subprocess.Popen] = []
-	client_indices = [0, 2]  # 截图显示为 [0,2]; 若需 4 客户端改为 [0,1,2,3]
-	actor_port = 9080
-	game_port = 9088
+	client_indices = [0, 1, 2, 3]
+	# Use the same default game port as training
+	actor_port = 23456
+	game_port = 23456
 
 	try:
 		# Step 1: GPU 残留清理 (类 Unix 环境可用)
@@ -57,30 +60,55 @@ def main():
 		p = subprocess.Popen(server_cmd, cwd=server_exec_dir)
 		processes.append(p)
 		time.sleep(0.5)
-
+  
 		# Step 4: 启动 actor
-		# 示例模型路径 ./models/q_180.00k_epoch_0.pth (根据截图). 可换成参数化方式。
+		# 自动查找 learner_torch/ckpt_bak 下最新的 .pth 权重文件作为预训练权重
+		ckpt_dir = os.path.join(os.path.dirname(current_dir), 'learner_torch', 'ckpt_bak')
+		checkpoint = None
+		try:
+			if os.path.isdir(ckpt_dir):
+				files = [f for f in os.listdir(ckpt_dir) if f.endswith('.pth')]
+				if files:
+					# 以数字名排序（文件名格式如 0.pth, 1.pth 或 ppo{n}.pth）
+					def key_fn(n):
+						try:
+							return int(os.path.splitext(n)[0])
+						except Exception:
+							return n
+					files = sorted(files, key=key_fn)
+					checkpoint = os.path.join(ckpt_dir, files[-1])
+		except Exception:
+			checkpoint = None
+
+		if checkpoint is None:
+			checkpoint = './models/q_180.00k_epoch_0.pth'
+
 		actor_cmd = [
-			'python', 'actor.py',
+			ACTOR_PYTHON, os.path.join('..', 'actor_torch', 'actor.py'),
 			'--actor_port', str(actor_port),
-			'--pretrained_checkpoint', './models/q_180.00k_epoch_0.pth',
+			'--pretrained_checkpoint', checkpoint,
 			'--players', '0,2'
 		]
 		p = subprocess.Popen(actor_cmd, cwd=current_dir)
 		processes.append(p)
 		time.sleep(0.5)
 
-		# Step 5: 启动客户端
+		# Step 5: 启动客户端（使用比赛协议客户端）
+		comp_client_script = os.path.join('..', 'wintest', 'competition_client', 'torch_client.py')
+		key_map = {0: 'a1', 1: 'b1', 2: 'a2', 3: 'b2'}
 		for user_position in client_indices:
+			key = key_map.get(user_position, f'k{user_position}')
 			client_cmd = [
-				'python', 'client.py',
-				'--game_server', f'http://localhost:{game_port}',
-				'--actor_port', str(actor_port),
-				'--client_index', str(user_position)
+				ACTOR_PYTHON, comp_client_script,
+				'--game_server', f'ws://localhost:{game_port}/',
+				'--key', key,
+				'--client_index', str(user_position),
+				'--actor_host', 'localhost',
+				'--action_port', str(6000 + user_position),
 			]
 			p = subprocess.Popen(client_cmd, cwd=current_dir)
 			processes.append(p)
-			print(f'[Eval] 启动客户端 {user_position}')
+			print(f'[Eval] 启动客户端 {user_position} (key={key})')
 			time.sleep(0.5)
 
 		print('所有客户端已启动，按 Ctrl+C 结束评估。')

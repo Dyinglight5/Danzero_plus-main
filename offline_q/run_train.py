@@ -20,6 +20,10 @@ from pathlib import Path
 from typing import List
 
 current_dir = os.path.dirname(os.path.abspath(__file__))
+# Absolute python executables for the two conda environments you created.
+# Change these paths if your conda install is in a different location.
+ACTOR_PYTHON = '/root/miniconda/envs/actor/bin/python'
+LEARNER_PYTHON = '/root/miniconda/envs/learner/bin/python'
 
 def run_subprocess(cmd, cwd=None, hide_output=False):
 	# 统一返回 Popen 对象，hide_output 控制输出去向
@@ -34,6 +38,8 @@ def run_subprocess(cmd, cwd=None, hide_output=False):
 
 def main():
 	processes: List[subprocess.Popen] = []
+	# collect opened log file handles so we can close them on exit
+	log_files = []
 	client_indices = [0, 1, 2, 3]
 	# num_server = 50  # 从截图推断
 	num_server = 1
@@ -77,7 +83,7 @@ def main():
 			processes.append(p)
 			print(f'[Launcher] start game server {i}')
 			# 给服务端充足时间建立 WebSocket 监听
-			time.sleep(2)
+			time.sleep(0.5)
 
 		# 启动 learner
 		# 示例命令: python learner.py --learning_rate 1e-3 --batch_size 4096 --datapool_size 1000000 --log_freq 1 --offline_training True
@@ -85,9 +91,8 @@ def main():
     #   'python', '../learner_torch/learner.py'
     # ]
 		# 使用当前解释器运行，保证在激活的 conda 环境中
-		py = sys.executable
 		learner_cmd = [
-			py, '../learner_torch/learner.py',
+		LEARNER_PYTHON, '../learner_torch/learner.py',
 			# 降低阈值以更快触发训练与日志写入
 			'--batch_size', '128',
 			'--pool_size', '1024',
@@ -95,9 +100,13 @@ def main():
       '--ckpt_save_freq', '100',
 			# 如需无视接收频率，可追加 '--keep_training', 'True'
 		]
-		p = subprocess.Popen(learner_cmd, cwd=current_dir)
+		# learner stdout/stderr -> offline_q/learner.log
+		learner_log_path = os.path.join(current_dir, 'learner.log')
+		learner_log = open(learner_log_path, 'a')
+		log_files.append(learner_log)
+		p = subprocess.Popen(learner_cmd, cwd=current_dir, stdout=learner_log, stderr=subprocess.STDOUT)
 		processes.append(p)
-		time.sleep(1)
+		time.sleep(0.5)
 
 		# 启动 actor
 		# 示例: python actor.py --eps 0.001,0.0001,10000000 --pretrained_checkpoint ./q_network.pth --player 0,1,2,3
@@ -105,12 +114,16 @@ def main():
 		# 	'python', '../actor_torch/actor.py',
 		# ]
 		actor_cmd = [
-			py, '../actor_torch/actor.py',
-			# '--eps', '0.001,0.0001,10000000',
+		ACTOR_PYTHON, '../actor_torch/actor.py',
+			'--eps', '0.001,0.0001,10000000',
 			'--pretrained_checkpoint', './q_network.pth',
 			'--player', '0,1,2,3'
 		]
-		p = subprocess.Popen(actor_cmd, cwd=current_dir, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+		# actor stdout/stderr -> offline_q/actor.log
+		actor_log_path = os.path.join(current_dir, 'actor.log')
+		actor_log = open(actor_log_path, 'a')
+		log_files.append(actor_log)
+		p = subprocess.Popen(actor_cmd, cwd=current_dir, stdout=actor_log, stderr=subprocess.STDOUT)
 		processes.append(p)
 		time.sleep(1.5)
 
@@ -123,7 +136,7 @@ def main():
 			for user_position in client_indices:
 				key = key_map.get(user_position, f'k{user_position}')
 				client_cmd = [
-					py, comp_client_script,
+					ACTOR_PYTHON, comp_client_script,
 					'--game_server', f'ws://localhost:{port}/',
 					'--key', key,
 					'--client_index', str(user_position),
@@ -155,6 +168,12 @@ def main():
 					p.kill()
 				except Exception:
 					pass
+		# close any opened log files
+		for lf in log_files:
+			try:
+				lf.close()
+			except Exception:
+				pass
 		print('所有子进程已关闭。')
 		sys.exit(0)
 

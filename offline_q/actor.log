@@ -1,0 +1,59 @@
+load tf weights success
+Logging to /home/Danzero_plus-main/actor_torch/log/Client0/log
+load tf weights success
+Logging to /home/Danzero_plus-main/actor_torch/log/Client1/log
+load tf weights success
+Logging to /home/Danzero_plus-main/actor_torch/log/Client2/log
+set weight start
+set weight success
+set weight start
+set weight success
+/root/miniconda/envs/danzero-actor/lib/python3.6/multiprocessing/process.py:93: FutureWarning: 'pyarrow.deserialize' is deprecated as of 2.0.0 and will be removed in a future version. Use pickle or the pyarrow IPC functionality instead.
+  self._target(*self._args, **self._kwargs)
+/root/miniconda/envs/danzero-actor/lib/python3.6/multiprocessing/process.py:93: FutureWarning: 'pyarrow.serialize' is deprecated as of 2.0.0 and will be removed in a future version. Use pickle or the pyarrow IPC functionality instead.
+  self._target(*self._args, **self._kwargs)
+set weight start
+set weight success
+/root/miniconda/envs/danzero-actor/lib/python3.6/multiprocessing/process.py:93: FutureWarning: 'pyarrow.deserialize' is deprecated as of 2.0.0 and will be removed in a future version. Use pickle or the pyarrow IPC functionality instead.
+  self._target(*self._args, **self._kwargs)
+/root/miniconda/envs/danzero-actor/lib/python3.6/multiprocessing/process.py:93: FutureWarning: 'pyarrow.serialize' is deprecated as of 2.0.0 and will be removed in a future version. Use pickle or the pyarrow IPC functionality instead.
+  self._target(*self._args, **self._kwargs)
+load tf weights success
+load tf weights success
+Logging to /home/Danzero_plus-main/actor_torch/log/Client2/log
+load tf weights success
+Logging to /home/Danzero_plus-main/actor_torch/log/Client1/log
+load tf weights success
+Logging to /home/Danzero_plus-main/actor_torch/log/Client0/log
+load tf weights success
+Logging to /home/Danzero_plus-main/actor_torch/log/Client3/log
+set weight start
+set weight success
+set weight start
+set weight success
+/root/miniconda/envs/danzero-actor/lib/python3.6/multiprocessing/process.py:93: FutureWarning: 'pyarrow.deserialize' is deprecated as of 2.0.0 and will be removed in a future version. Use pickle or the pyarrow IPC functionality instead.
+  self._target(*self._args, **self._kwargs)
+/root/miniconda/envs/danzero-actor/lib/python3.6/multiprocessing/process.py:93: FutureWarning: 'pyarrow.serialize' is deprecated as of 2.0.0 and will be removed in a future version. Use pickle or the pyarrow IPC functionality instead.
+  self._target(*self._args, **self._kwargs)
+/root/miniconda/envs/danzero-actor/lib/python3.6/multiprocessing/process.py:93: FutureWarning: 'pyarrow.deserialize' is deprecated as of 2.0.0 and will be removed in a future version. Use pickle or the pyarrow IPC functionality instead.
+  self._target(*self._args, **self._kwargs)
+/root/miniconda/envs/danzero-actor/lib/python3.6/multiprocessing/process.py:93: FutureWarning: 'pyarrow.serialize' is deprecated as of 2.0.0 and will be removed in a future version. Use pickle or the pyarrow IPC functionality instead.
+  self._target(*self._args, **self._kwargs)
+set weight start
+set weight success
+/root/miniconda/envs/danzero-actor/lib/python3.6/multiprocessing/process.py:93: FutureWarning: 'pyarrow.deserialize' is deprecated as of 2.0.0 and will be removed in a future version. Use pickle or the pyarrow IPC functionality instead.
+  self._target(*self._args, **self._kwargs)
+/root/miniconda/envs/danzero-actor/lib/python3.6/multiprocessing/process.py:93: FutureWarning: 'pyarrow.serialize' is deprecated as of 2.0.0 and will be removed in a future version. Use pickle or the pyarrow IPC functionality instead.
+  self._target(*self._args, **self._kwargs)
+set weight start
+set weight success
+/root/miniconda/envs/danzero-actor/lib/python3.6/multiprocessing/process.py:93: FutureWarning: 'pyarrow.deserialize' is deprecated as of 2.0.0 and will be removed in a future version. Use pickle or the pyarrow IPC functionality instead.
+  self._target(*self._args, **self._kwargs)
+/root/miniconda/envs/danzero-actor/lib/python3.6/multiprocessing/process.py:93: FutureWarning: 'pyarrow.serialize' is deprecated as of 2.0.0 and will be removed in a future version. Use pickle or the pyarrow IPC functionality instead.
+  self._target(*self._args, **self._kwargs)
+load tf weights success
+Logging to /home/Danzero_plus-main/actor_torch/log/Client2/log
+load tf weights success
+Logging to /home/Danzero_plus-main/actor_torch/log/Client0/log
+load tf weights success
+Logging to /home/Danzero_plus-main/actor_torch/log/Client1/log

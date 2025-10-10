@@ -7,6 +7,7 @@ from random import randint
 # import sys
 import psutil
 import os
+import subprocess
 # import objgraph
 import gc
 
@@ -58,7 +59,8 @@ class Player():
         self.new_weights = None
         self.model = MLPActorCritic((ActionNumber, 516 + ActionNumber * 54), ActionNumber)
         self.model_q = MLPQNetwork(567)
-        with open('q_network.ckpt', 'rb') as f:  # load DMC model
+        q_network_path = os.path.join(os.path.dirname(__file__), 'q_network.ckpt')
+        with open(q_network_path, 'rb') as f:  # load DMC model
             tf_weights = pickle.load(f)
         self.model_q.load_tf_weights(tf_weights)
 
@@ -223,7 +225,11 @@ def run_one_player(index, args):
         socket = context.socket(zmq.REP)
         socket.bind(f'tcp://*:{6000+index}')
     except:
-        os.system("bash rekill.sh")
+        try:
+            rekill_script = os.path.join(os.path.dirname(__file__), 'rekill.sh')
+            subprocess.call(['bash', rekill_script])
+        except Exception:
+            pass
         exit()
 
 
@@ -244,7 +250,11 @@ def run_one_player(index, args):
             rss = float(psutil.Process(os.getpid()).memory_info().rss / 1024 / 1024 / 1024)                    
             # print(rss, 'GB')
             if rss > 0.7:
-                os.system("bash rekill.sh")
+                try:
+                    rekill_script = os.path.join(os.path.dirname(__file__), 'rekill.sh')
+                    subprocess.call(['bash', rekill_script])
+                except Exception:
+                    pass
                 exit()
             player.update_weight()
         else:
