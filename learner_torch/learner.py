@@ -81,6 +81,11 @@ def main():
     args.log_path.mkdir()
 
     logger.configure(str(args.log_path))
+    # 启动即写入一条心跳，方便确认日志文件已创建
+    logger.record_tabular('startup', 1)
+    logger.record_tabular('pool_size', args.pool_size)
+    logger.record_tabular('batch_size', args.batch_size)
+    logger.dump_tabular()
 
     receiving_condition = multiprocessing.Condition()
     num_receptions = multiprocessing.Value('i', 0)
@@ -136,8 +141,8 @@ def main():
                     except FileNotFoundError:
                         pass
                 # print(stat)
-                # if log_times%1000 == 0:
-                if log_times%100 == 0:
+                # 降低日志间隔，默认每 5 次更新记录一次
+                if log_times % 5 == 0:
                     stats = defaultdict(list)
                     for k, v in stat.items():
                         stats[k].append(v)
@@ -161,6 +166,7 @@ def recv_data(data_port, mem_pool, receiving_condition, num_receptions, keep_tra
     while True:
         data: dict = deserialize(data_socket.recv())
         data_socket.send(b'200')
+        print('learner已连接，收到数据:', {k: (v.shape if isinstance(v, np.ndarray) else type(v)) for k, v in data.items()})
 
         if keep_training:
             mem_pool.push(data)

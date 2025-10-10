@@ -83,8 +83,32 @@ class CompetitionClient(WebSocketClient):
         self.context = zmq.Context()
         self.context.linger = 0
         self.socket = self.context.socket(zmq.REQ)
+        # 设置超时，避免 actor 未就绪导致长期阻塞
+        try:
+            self.socket.setsockopt(zmq.RCVTIMEO, 50) 
+            self.socket.setsockopt(zmq.SNDTIMEO, 50)
+        except Exception:
+            pass
         action_port = args.action_port if args.action_port is not None else (6000 + args.client_index)
         self.socket.connect(f'tcp://{args.actor_host}:{action_port}')
+        self._actor_endpoint = f'tcp://{args.actor_host}:{action_port}'
+
+    def _reconnect_actor(self):
+        try:
+            if hasattr(self, 'socket') and self.socket is not None:
+                try:
+                    self.socket.close(0)
+                except Exception:
+                    pass
+        finally:
+            # 重建 REQ 套接字，恢复到可发送状态
+            self.socket = self.context.socket(zmq.REQ)
+            try:
+                self.socket.setsockopt(zmq.RCVTIMEO, 100)
+                self.socket.setsockopt(zmq.SNDTIMEO, 100)
+            except Exception:
+                pass
+            self.socket.connect(self._actor_endpoint)
 
     # ---------------------- WebSocket 回调 ----------------------
     def opened(self):
@@ -97,25 +121,50 @@ class CompetitionClient(WebSocketClient):
         print(f"Closed down {code} {reason}")
 
     def received_message(self, message):
-        payload = json.loads(str(message))
-        operation = payload.get('operation')
-        data = payload.get('data', {})
+        try:
+            payload = json.loads(str(message))
+            operation = payload.get('operation')
+            data = payload.get('data', {})
+            # 简要日志，帮助追踪卡住点
+            if operation:
+                print(f"[client] recv operation={operation}")
 
-        if operation == 'Deal':
-            self._handle_deal(data)
-        elif operation == 'RequestAction':
-            self._handle_request_action(data)
-        elif operation == 'PlayCard':
-            self._handle_play_card(data)
-        elif operation == 'GameResult':
-            self._handle_game_result(data)
-        elif operation == 'GameStatistics':
-            self._handle_game_statistics(data)
-        elif operation == 'Error':
-            print(f"Server error: {payload}")
-        else:
-            # 未知消息，直接记录
-            print(f"Unknown message: {payload}")
+            if operation == 'Deal':
+                self._handle_deal(data)
+            elif operation == 'RequestAction':
+                try:
+                    # 记录可能存在的 msgIndex，便于在响应时回传（当 requireMsgIndexResponse=true 时生效）
+                    self._last_msg_index = payload.get('msgIndex')
+                    self._handle_request_action(data)
+                except Exception as e:
+                    print(f"[client] handle RequestAction error: {e}")
+                    # 兜底：回传第一个动作索引 0
+                    resp = {"operation": "Action", "actionIndex": 0}
+                    if getattr(self, '_last_msg_index', None) is not None:
+                        resp['msgIndex'] = self._last_msg_index
+                    self.send(json.dumps(resp))
+            elif operation == 'PlayCard':
+                try:
+                    self._handle_play_card(data)
+                except Exception as e:
+                    print(f"[client] handle PlayCard error: {e}")
+            elif operation == 'GameResult':
+                self._handle_game_result(data)
+            elif operation == 'GameStatistics':
+                self._handle_game_statistics(data)
+            elif operation == 'ping':
+                # 心跳应答
+                try:
+                    self.send(json.dumps({"operation": "pong"}))
+                except Exception:
+                    pass
+            elif operation == 'Error':
+                print(f"Server error: {payload}")
+            else:
+                # 未知消息，直接记录
+                print(f"Unknown message: {payload}")
+        except Exception as e:
+            print(f"[client] received_message parse error: {e}")
 
     # ---------------------- 消息处理 ----------------------
     def _handle_deal(self, data: Dict[str, Any]) -> None:
@@ -184,22 +233,47 @@ class CompetitionClient(WebSocketClient):
         }
 
         state = self.prepare(legacy_message)
-        self.socket.send(serialize(state).to_buffer())
-        act_index = int(deserialize(self.socket.recv()))
-        act_index = max(0, min(act_index, len(action_indices) - 1))
-        selected_index = action_indices[act_index]
+        selected_index = 0
+        sent = False
+        try:
+            self.socket.send(serialize(state).to_buffer())
+            sent = True
+            act_index = int(deserialize(self.socket.recv()))
+            act_index = max(0, min(act_index, len(action_indices) - 1))
+            selected_index = action_indices[act_index]
+        except Exception as e:
+            # 若已发送但未能正常 recv，则 REQ 处于需 recv 状态，需重连避免 EFSM 错误
+            if sent:
+                self._reconnect_actor()
+            # actor 暂不可用或超时，回退到第一个可选动作
+            selected_index = action_indices[0]
 
         response = {
             "operation": "Action",
             "actionIndex": int(selected_index)
         }
+        # 当 requireMsgIndexResponse=true 时，需在响应中回传 msgIndex
+        if getattr(self, '_last_msg_index', None) is not None:
+            response['msgIndex'] = self._last_msg_index
         self.send(json.dumps(response))
 
     def _handle_play_card(self, data: Dict[str, Any]) -> None:
         position = data.get('position')
-        action_struct = data.get('cards', [])
+        # 服务器在 PlayCard 里可能直接给出 cards 列表，或给出三元动作结构
+        raw_cards = data.get('cards', [])
+        action_struct = raw_cards
         remaining_cards = data.get('remainingCards')
-        cards = self._extract_cards(action_struct)
+        # 直接使用列表时作为出牌；否则尝试从结构中提取
+        act = data.get('action')
+        # 优先按协议识别 PASS: cards 为 ["PASS","PASS","PASS"]
+        if isinstance(raw_cards, list) and len(raw_cards) > 0 and isinstance(raw_cards[0], str) and raw_cards[0] == 'PASS':
+            cards = []
+        elif isinstance(act, str) and act.lower() == 'pass':
+            cards = []
+        elif isinstance(raw_cards, list):
+            cards = self._flatten_cards(raw_cards)
+        else:
+            cards = self._extract_cards(action_struct)
         card_nums = card2num(cards)
 
         if position is None:
@@ -236,6 +310,21 @@ class CompetitionClient(WebSocketClient):
             'oppoRank': self._rank_symbol(self.latest_oppo_rank)
         }
         reward = self.get_reward(legacy_message)
+
+        # 将奖励发送给 actor，驱动其整理并推送训练数据到 learner
+        # 为避免之前动作阶段的超时导致 REQ 状态机卡住，这里先强制重连一次
+        try:
+            self._reconnect_actor()
+        except Exception:
+            pass
+        try:
+            msg = ('y' if reward >= 0 else 'n') + str(abs(reward))
+            self.socket.send(serialize(msg).to_buffer())
+            # REQ/REP 必须成对，这里读取一次应答
+            _ = self.socket.recv()
+        except Exception as e:
+            print(f"[client] send reward to actor failed: {e}")
+
         self.tongji[reward] += 1
         self.tongji['all'] += 1
         self._reset_round_state()
@@ -275,6 +364,10 @@ class CompetitionClient(WebSocketClient):
             indices.append(index)
             action_struct = item.get('action', [])
 
+            # 兼容仅提供 cards 的情形
+            if (not isinstance(action_struct, list) or not action_struct) and 'cards' in item:
+                action_struct = ['Unknown', '0', CompetitionClient._flatten_cards(item.get('cards', []))]
+
             if not isinstance(action_struct, list) or not action_struct:
                 converted.append(['PASS', 'PASS', []])
                 continue
@@ -285,9 +378,9 @@ class CompetitionClient(WebSocketClient):
 
             cards = []
             if len(action_struct) >= 3 and isinstance(action_struct[2], list):
-                cards = action_struct[2]
+                cards = CompetitionClient._flatten_cards(action_struct[2])
             elif len(action_struct) >= 2 and isinstance(action_struct[1], list):
-                cards = action_struct[1]
+                cards = CompetitionClient._flatten_cards(action_struct[1])
 
             converted.append([
                 action_struct[0],
@@ -309,9 +402,9 @@ class CompetitionClient(WebSocketClient):
         if action_struct[0] == 'PASS':
             return []
         if len(action_struct) >= 3 and isinstance(action_struct[2], list):
-            return action_struct[2]
+            return CompetitionClient._flatten_cards(action_struct[2])
         if len(action_struct) >= 2 and isinstance(action_struct[1], list):
-            return action_struct[1]
+            return CompetitionClient._flatten_cards(action_struct[1])
         return []
 
     @staticmethod
@@ -327,6 +420,18 @@ class CompetitionClient(WebSocketClient):
         # winList 中的值表示名次，越小越靠前
         order = sorted(range(len(win_list)), key=lambda idx: win_list[idx])
         return order
+
+    @staticmethod
+    def _flatten_cards(cards: Any) -> List[str]:
+        """将可能包含嵌套列表的牌数组扁平为字符串列表"""
+        res: List[str] = []
+        if isinstance(cards, list):
+            for c in cards:
+                if isinstance(c, list):
+                    res.extend(CompetitionClient._flatten_cards(c))
+                elif isinstance(c, str):
+                    res.append(c)
+        return res
 
     @staticmethod
     def _remove_cards_from_hand(hand: List[str], cards: List[str]) -> List[str]:
@@ -591,6 +696,7 @@ def main():
     if args.action_port is None:
         args.action_port = 6000 + args.client_index
     ws_url = build_ws_url(args.game_server.rstrip('/'), args.key)
+    print(f"[client] connecting url={ws_url} pos={args.client_index} actor={args.actor_host}:{args.action_port}")
     client = CompetitionClient(ws_url, args)
     try:
         client.connect()

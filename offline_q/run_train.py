@@ -64,6 +64,12 @@ def main():
 		# 若路径不同请修改 exec_dir
 		exec_dir = '../linux'
 		server_binary = './GdAITest'
+		# 确保可执行权限
+		try:
+			if os.name != 'nt':
+				subprocess.run(['chmod', '+x', server_binary], cwd=exec_dir, check=False)
+		except Exception:
+			pass
 		for i in range(num_server):
 			cmd = [server_binary]
 			# 使用 shell=False (列表) 以避免转义问题
@@ -78,13 +84,16 @@ def main():
 		# learner_cmd = [
     #   'python', '../learner_torch/learner.py'
     # ]
+		# 使用当前解释器运行，保证在激活的 conda 环境中
+		py = sys.executable
 		learner_cmd = [
-			'python', '../learner_torch/learner.py',
-			'--learning_rate', '1e-3',
-			'--batch_size', '4096',
-			'--datapool_size', '1000000',
-			'--log_freq', '1',
-			'--offline_training', 'True'
+			py, '../learner_torch/learner.py',
+			# 降低阈值以更快触发训练与日志写入
+			'--batch_size', '128',
+			'--pool_size', '1024',
+			'--training_freq', '1',
+      '--ckpt_save_freq', '100',
+			# 如需无视接收频率，可追加 '--keep_training', 'True'
 		]
 		p = subprocess.Popen(learner_cmd, cwd=current_dir)
 		processes.append(p)
@@ -96,8 +105,8 @@ def main():
 		# 	'python', '../actor_torch/actor.py',
 		# ]
 		actor_cmd = [
-			'python', '../actor_torch/actor.py',
-			'--eps', '0.001,0.0001,10000000',
+			py, '../actor_torch/actor.py',
+			# '--eps', '0.001,0.0001,10000000',
 			'--pretrained_checkpoint', './q_network.pth',
 			'--player', '0,1,2,3'
 		]
@@ -114,7 +123,7 @@ def main():
 			for user_position in client_indices:
 				key = key_map.get(user_position, f'k{user_position}')
 				client_cmd = [
-					'python', comp_client_script,
+					py, comp_client_script,
 					'--game_server', f'ws://localhost:{port}/',
 					'--key', key,
 					'--client_index', str(user_position),

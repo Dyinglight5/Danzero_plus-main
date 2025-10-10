@@ -2,12 +2,12 @@ learner:
   env: GuanDan
   data_port: 5000
   param_port: 5001
-  pool_size: 2048
-  batch_size: 4096
-  training_freq: 13
+  pool_size: 1024
+  batch_size: 128
+  training_freq: 1
   keep_training: false
   record_throughput_interval: 20
-  ckpt_save_freq: 500
+  ckpt_save_freq: 100
   ckpt_save_type: weight
 
 agent: {}
